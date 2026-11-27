@@ -1,0 +1,29 @@
+# Build artifacts and local noise that must never be committed.
+# (This file was deleted from the repo in an earlier commit — do not remove it again.)
+
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+node_modules/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# Secrets — the whole point of this file
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+!.well-known/*.key
+
+# Supabase CLI scratch
+supabase/.temp/
+supabase/.branches/
+
+# OS/editor temp
+*~
+*.swp

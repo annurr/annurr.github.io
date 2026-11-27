@@ -1,0 +1,26 @@
+# Header rules for Cloudflare Pages / Netlify.
+#
+# GitHub Pages ignores this file — it cannot set response headers. It is here so
+# that the moment you put a real edge in front of the site (recommended), these
+# apply. See DEPLOY.md for why you want that.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://svhwsfzvaotanzbcwcez.supabase.co; connect-src 'self' https://svhwsfzvaotanzbcwcez.supabase.co https://api.aladhan.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+
+# tools.html runs the v86 x86 emulator, which compiles WebAssembly. That needs
+# the wasm allowance; everything else stays locked down.
+/tools.html
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://copy.sh blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://svhwsfzvaotanzbcwcez.supabase.co; connect-src 'self' https://svhwsfzvaotanzbcwcez.supabase.co https://api.aladhan.com https://copy.sh wss://relay.widgetry.org https://distro.ibiblio.org https://release-assets.githubusercontent.com blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+
+# Never let admin.html be framed or cached by shared proxies.
+/admin.html
+  X-Frame-Options: DENY
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow

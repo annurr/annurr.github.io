@@ -215,16 +215,84 @@ function geolocatePrayer() {
 // -- 3. Scientific Calculator --
 let calcMemory = 0;
 
-// Safe expression evaluator to replace vulnerable eval()
+// Expression evaluator for the calculator.
+// Previously used the Function() constructor, which forces the whole site to
+// ship CSP 'unsafe-eval'. This is a small shunting-yard parser: no eval, no
+// new Function, identical results for + - * / % ( ) and unary minus.
 function safeEval(expr) {
     if (typeof expr !== 'string') return Number(expr);
-    expr = String(expr).replace(/\s+/g, '');
-    if (expr === '') return 0;
-    // Strictly allow only numbers and basic math operators
-    if (/^[-+*/.%()0-9]+$/.test(expr)) {
-        return Function(`'use strict'; return (${expr})`)();
+    const s = String(expr).replace(/\s+/g, '');
+    if (s === '') return 0;
+    if (!/^[-+*/.%()0-9]+$/.test(s)) throw new Error('Syntax Error');
+
+    // --- tokenise ---
+    const tokens = [];
+    let i = 0;
+    while (i < s.length) {
+        const c = s[i];
+        if ((c >= '0' && c <= '9') || c === '.') {
+            let j = i;
+            while (j < s.length && ((s[j] >= '0' && s[j] <= '9') || s[j] === '.')) j++;
+            const num = Number(s.slice(i, j));
+            if (!isFinite(num)) throw new Error('Syntax Error');
+            tokens.push({ t: 'num', v: num });
+            i = j;
+        } else if ('+-*/%'.indexOf(c) >= 0) {
+            tokens.push({ t: 'op', v: c }); i++;
+        } else if (c === '(' || c === ')') {
+            tokens.push({ t: c }); i++;
+        } else {
+            throw new Error('Syntax Error');
+        }
     }
-    throw new Error('Syntax Error');
+
+    // --- shunting-yard to RPN ---
+    const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '%': 2 };
+    const out = [], ops = [];
+    let prev = null;
+    for (const tk of tokens) {
+        if (tk.t === 'num') { out.push(tk); prev = 'num'; continue; }
+        if (tk.t === '(') { ops.push(tk); prev = '('; continue; }
+        if (tk.t === ')') {
+            while (ops.length && ops[ops.length - 1].t !== '(') out.push(ops.pop());
+            if (!ops.length) throw new Error('Syntax Error');
+            ops.pop(); prev = 'num'; continue;
+        }
+        // operator
+        if ((tk.v === '-' || tk.v === '+') && (prev === null || prev === 'op' || prev === '(')) {
+            if (tk.v === '-') { out.push({ t: 'num', v: -1 }); ops.push({ t: 'op', v: '*' }); }
+            prev = 'op'; continue;
+        }
+        while (ops.length) {
+            const top = ops[ops.length - 1];
+            if (top.t === 'op' && prec[top.v] >= prec[tk.v]) out.push(ops.pop());
+            else break;
+        }
+        ops.push(tk); prev = 'op';
+    }
+    while (ops.length) {
+        const o = ops.pop();
+        if (o.t !== 'op') throw new Error('Syntax Error');
+        out.push(o);
+    }
+
+    // --- evaluate RPN ---
+    const st = [];
+    for (const tk of out) {
+        if (tk.t === 'num') { st.push(tk.v); continue; }
+        const b = st.pop(), a = st.pop();
+        if (a === undefined || b === undefined) throw new Error('Syntax Error');
+        switch (tk.v) {
+            case '+': st.push(a + b); break;
+            case '-': st.push(a - b); break;
+            case '*': st.push(a * b); break;
+            case '/': st.push(a / b); break;
+            case '%': st.push(a % b); break;
+            default: throw new Error('Syntax Error');
+        }
+    }
+    if (st.length !== 1) throw new Error('Syntax Error');
+    return st[0];
 }
 
 function calcAction(op) {
@@ -585,15 +653,17 @@ async function unlockPremium() {
     // Fetch secure premium url if logged in
     try {
         const url = await window.SupabaseClient.fetchSecret('premium_browser_url');
-        if (url) {
+        // Only accept a plain https URL. Anything else (javascript:, data:)
+        // is ignored rather than handed to window.open().
+        if (typeof url === 'string' && /^https:\/\/[^\s]+$/i.test(url)) {
             premiumBrowserUrl = url;
         }
     } catch(e) { console.error('Error fetching secret URL'); }
 }
 
 function openRenderApp() {
-    if (premiumBrowserUrl && premiumBrowserUrl !== 'about:blank') {
-        window.open(premiumBrowserUrl, '_blank');
+    if (/^https:\/\//i.test(premiumBrowserUrl || '')) {
+        window.open(premiumBrowserUrl, '_blank', 'noopener,noreferrer');
     } else {
         alert("Secure URL is not loaded yet or you are not logged in.");
     }
@@ -614,14 +684,29 @@ function closeLoginModal() {
 let currentVM = null;
 
 async function fetchWithProgress(url, onProgress, onText) {
-    // ----------------------------------------------------
-    // Bypass GitHub/Azure Blob CORS blocks on large binaries using our streaming Edge Function proxy
-    if (url.includes('github.com') || url.includes('githubusercontent.com') && !url.includes('objects.githubusercontent.com')) {
-        url = `https://svhwsfzvaotanzbcwcez.supabase.co/functions/v1/github-release-proxy?url=${encodeURIComponent(url)}`;
+    // Large release binaries are fetched through our edge function because
+    // GitHub/Azure Blob block cross-origin reads.
+    //
+    // The old condition was
+    //   url.includes('github.com') || url.includes('githubusercontent.com') && !url.includes(...)
+    // which binds as  a || (b && !c)  and so proxied every github.com URL.
+    // It also sent anything through the proxy. Now only real release URLs are
+    // rewritten, and the call is authenticated so the function can require JWT.
+    const releaseUrl = /^https:\/\/(github\.com|raw\.githubusercontent\.com)\//i.test(url);
+    let requestInit;
+    if (releaseUrl) {
+        const proxyBase = 'https://svhwsfzvaotanzbcwcez.supabase.co/functions/v1/github-release-proxy';
+        url = proxyBase + '?url=' + encodeURIComponent(url);
+        requestInit = {
+            headers: {
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: 'Bearer ' + SUPABASE_ANON_KEY
+            }
+        };
     }
     // ----------------------------------------------------
 
-    const response = await fetch(url);
+    const response = await fetch(url, requestInit);
     if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
     
     const contentLength = response.headers.get('content-length');

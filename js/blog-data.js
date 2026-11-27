@@ -110,7 +110,7 @@ window.saveHomepageConfig = saveHomepageConfig;
 window.resetHomepageConfig = resetHomepageConfig;
 window.getAuditLogs = getAuditLogs;
 window.getAllAdmins = getAllAdmins; // Kept for generic usage if needed
-window.addAdmin = addAdmin;
-window.deleteAdmin = deleteAdmin;
-window.unlockAdmin = unlockAdmin;
-window.resetAdminPassword = resetAdminPassword;
+
+// Removed: window.addAdmin / deleteAdmin / unlockAdmin / resetAdminPassword.
+// Those functions no longer exist anywhere in the codebase, so assigning them
+// threw "ReferenceError: addAdmin is not defined" on every page load.

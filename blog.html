@@ -4,16 +4,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https:; connect-src 'self' https://svhwsfzvaotanzbcwcez.supabase.co https://api.aladhan.com;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://svhwsfzvaotanzbcwcez.supabase.co; connect-src 'self' https://svhwsfzvaotanzbcwcez.supabase.co https://api.aladhan.com; object-src 'none'; base-uri 'self'; form-action 'self';">
     <title>Blog | Md Fahim Annur Rahman</title>
+    <meta name="description" content="Articles on network engineering, cloud security, SDN and network administration by Md Fahim Annur Rahman.">
+    <link rel="canonical" href="https://annurr.github.io/blog.html">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Blog | Md Fahim Annur Rahman">
+    <meta property="og:description" content="Articles on network engineering, cloud security, SDN and network administration.">
+    <meta property="og:url" content="https://annurr.github.io/blog.html">
+    <meta name="twitter:card" content="summary">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="icon" href="images/logo.png" type="image/png">
-    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js"></script>
+    <script src="js/vendor/supabase.min.js"></script>
+    <script src="js/vendor/purify.min.js"></script>
+    <script src="js/escape.js"></script>
     <style>
         .blog-header {
             padding-top: 120px;
@@ -240,10 +248,11 @@
                 // DOMPurify Sanitization
                 const cleanContent = DOMPurify.sanitize(post.content);
 
+                const postImg = safeUrl(post.image) || 'images/placeholder.svg';
                 modalBody.innerHTML = `
-                    <span style="color:var(--accent); font-size: 0.9rem;">${post.date || new Date(post.created_at).toLocaleDateString()}</span>
+                    <span style="color:var(--accent); font-size: 0.9rem;">${esc(post.date || new Date(post.created_at).toLocaleDateString())}</span>
                     <h1 style="margin-top: 10px; font-size: 2rem;">${DOMPurify.sanitize(post.title)}</h1>
-                    <img src="${post.image}" style="width:100%; max-height:400px; object-fit:cover; border-radius:12px; margin: 20px 0;" onerror="this.onerror=null; this.src='images/placeholder.svg';">
+                    <img src="${escAttr(postImg)}" style="width:100%; max-height:400px; object-fit:cover; border-radius:12px; margin: 20px 0;" onerror="this.onerror=null; this.src='images/placeholder.svg';">
                     <div class="full-post-content">${cleanContent}</div>
                 `;
                 document.getElementById('post-modal').classList.add('active');

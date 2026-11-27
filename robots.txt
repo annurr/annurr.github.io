@@ -1,4 +1,6 @@
 User-agent: *
 Disallow: /admin.html
+Disallow: /assets/vms/
+Disallow: /js/vendor/
 
 Sitemap: https://annurr.github.io/sitemap.xml

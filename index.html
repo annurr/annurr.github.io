@@ -4,8 +4,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https:; connect-src 'self' https://svhwsfzvaotanzbcwcez.supabase.co https://api.aladhan.com;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://svhwsfzvaotanzbcwcez.supabase.co; connect-src 'self' https://svhwsfzvaotanzbcwcez.supabase.co https://api.aladhan.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>Md Fahim Annur Rahman | Network Administrator</title>
+  <meta name="description" content="Md Fahim Annur Rahman - Network Security Specialist in Dhaka. Next-generation firewalls (Palo Alto, Huawei, Fortinet, Juniper), Cisco ACI, Huawei SDN and cloud network security.">
+  <link rel="canonical" href="https://annurr.github.io/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Md Fahim Annur Rahman | Network Administrator">
+  <meta property="og:description" content="Network Security Specialist - NGFW, Cisco ACI, Huawei SDN and cloud network security.">
+  <meta property="og:url" content="https://annurr.github.io/">
+  <meta property="og:image" content="https://annurr.github.io/images/headshot.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0a0f1c">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,8 +22,10 @@
   <!-- Font Awesome for Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <link rel="icon" href="images/logo.png" type="image/png">
-  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js"></script>
+  <!-- Vendored locally: a CDN outage can no longer disable the sanitizer or swap the SDK -->
+  <script src="js/vendor/supabase.min.js"></script>
+  <script src="js/vendor/purify.min.js"></script>
+  <script src="js/escape.js"></script>
 </head>
 
 <body>
@@ -56,8 +67,11 @@
       <!-- Headshot Container -->
       <div class="hero-headshot-container"
         style="margin: 30px auto; width: 250px; height: 250px; border-radius: 50%; overflow: hidden; border: 4px solid var(--accent); box-shadow: 0 0 20px rgba(6, 182, 212, 0.3);">
-        <img src="images/headshot.jpg" alt="Profile Headshot"
-          style="width: 100%; height: 100%; object-fit: cover; display: block;">
+        <picture style="display:block;width:100%;height:100%;">
+          <source srcset="images/headshot-500.webp" type="image/webp">
+          <img src="images/headshot.jpg" alt="Profile Headshot" width="250" height="250" decoding="async"
+            style="width: 100%; height: 100%; object-fit: cover; display: block;">
+        </picture>
       </div>
 
       <div class="hero-cta">
@@ -93,7 +107,11 @@
           <div class="about-img-container"
             style="width: 100%; max-width: 400px; margin: 0 auto; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); position: relative;">
             <!-- Using working.jpg as placeholder -->
-            <img src="images/working.jpg" alt="Working Environment" style="width: 100%; height: auto; display: block;">
+            <picture>
+              <source srcset="images/working-900.webp" type="image/webp">
+              <img src="images/working.jpg" alt="Working Environment" width="900" height="900" loading="lazy" decoding="async"
+                style="width: 100%; height: auto; display: block;">
+            </picture>
           </div>
         </div>
       </div>
@@ -234,10 +252,12 @@
       posts.forEach(post => {
         const card = document.createElement('div');
         card.className = 'blog-card';
+        const img = safeUrl(post.image) || 'images/placeholder.svg';
+        const date = esc(post.date || new Date(post.created_at).toLocaleDateString());
         card.innerHTML = `
-                <img src="${post.image}" alt="${post.title}" class="blog-img" onerror="this.onerror=null; this.src='images/placeholder.svg';">
+                <img src="${escAttr(img)}" alt="${escAttr(post.title)}" class="blog-img" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='images/placeholder.svg';">
                 <div class="blog-content">
-                    <span class="blog-date">${post.date || new Date(post.created_at).toLocaleDateString()}</span>
+                    <span class="blog-date">${date}</span>
                     <h3 class="blog-title">${DOMPurify.sanitize(post.title)}</h3>
                     <p class="blog-excerpt">${DOMPurify.sanitize(post.excerpt)}</p>
                     <a href="blog.html" class="read-more">Read More <i class="fas fa-arrow-right"></i></a>

@@ -4,55 +4,60 @@ on:
   schedule:
     # Runs daily at midnight UTC
     - cron: '0 0 * * *'
-  workflow_dispatch: # Allow manual triggering for testing
+  workflow_dispatch:   # manual trigger for testing
+
+# The job only talks to Supabase over HTTPS, so the repository token is not
+# needed at all. This removes the standing write-scoped GITHUB_TOKEN.
+permissions: {}
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
 
 jobs:
   ping-supabase:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Log Start Time and Endpoint
+      - name: Ping Supabase and log the result
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          echo "Starting Supabase Keep-Alive Ping..."
-          echo "Timestamp: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          echo "Endpoint: ${{ secrets.SUPABASE_URL }}/rest/v1/homepage_config?select=id&limit=1"
+          set -uo pipefail
 
-      - name: Send keep-alive ping to Supabase API
-        id: ping
-        run: |
-          echo "Executing curl request..."
-          # Capture HTTP status code, headers, and response body
-          curl -sS -D headers.txt -o response.json -w "%{http_code}" "${{ secrets.SUPABASE_URL }}/rest/v1/homepage_config?select=id&limit=1" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" > http_code.txt
-          
-          HTTP_STATUS=$(cat http_code.txt)
-          echo "HTTP Status: $HTTP_STATUS"
-          echo "Response Content:"
-          cat response.json
-          
-          if [ "$HTTP_STATUS" -eq 200 ]; then
-            echo -e "\nSuccessfully pinged Supabase! (HTTP 200)"
-            PING_STATUS="success"
-            ERROR_MSG=""
+          endpoint="$SUPABASE_URL/rest/v1/homepage_config?select=id&limit=1"
+          echo "Endpoint: $endpoint"
+
+          code=$(curl -sS -o response.json -w "%{http_code}" "$endpoint" \
+                   -H "apikey: $SUPABASE_ANON_KEY" \
+                   -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+          echo "HTTP $code"
+          cat response.json || true
+
+          if [ "$code" -eq 200 ]; then
+            status="success"; msg=""
           else
-            echo -e "\nFailed to ping Supabase, HTTP status: $HTTP_STATUS"
-            PING_STATUS="failed"
-            ERROR_MSG="HTTP status: $HTTP_STATUS"
+            status="failed";  msg="HTTP $code"
           fi
-          
-          echo "Logging status to github_action_logs..."
-          curl -sS -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/github_action_logs" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+
+          # Log through the constrained RPC. Anon no longer has INSERT on
+          # github_action_logs (security_hardening migration), which is what
+          # let any visitor plant markup in the admin dashboard.
+          curl -sS -o /dev/null -w "log: HTTP %{http_code}\n" \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/log_keepalive" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             -H "Content-Type: application/json" \
-            -d "{\"status\": \"$PING_STATUS\", \"error_message\": \"$ERROR_MSG\"}"
-            
-          if [ "$PING_STATUS" = "failed" ]; then
+            -d "{\"p_status\":\"$status\",\"p_message\":\"$msg\"}"
+
+          if [ "$code" -ne 200 ]; then
+            echo "::error::Supabase heartbeat failed with HTTP $code"
             exit 1
           fi
 
-      - name: Log Error on Failure
+      - name: Explain failure
         if: failure()
         run: |
-          echo "::error::The Supabase heartbeat ping failed!"
-          echo "Please check the Supabase project dashboard to ensure it is active, and verify your SUPABASE_URL and SUPABASE_ANON_KEY in GitHub Secrets."
+          echo "::error::The Supabase keep-alive failed."
+          echo "Check that the project is active and that SUPABASE_URL / SUPABASE_ANON_KEY still exist in repository secrets."

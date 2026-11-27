@@ -164,9 +164,12 @@ async function applyHomepageConfig() {
         };
         const setHTML = (sel, html) => {
             const target = el.querySelector(sel);
-            // Default to raw if Purify not available, assuming Admin sanitized it. 
-            // If DOMPurify exists (added to index), use it.
-            if (target && html) target.innerHTML = window.DOMPurify ? DOMPurify.sanitize(html) : html;
+            if (!target || !html) return;
+            // Fail CLOSED. Previously this fell back to raw HTML when the
+            // sanitizer was missing (CDN blocked, or tools.html which never
+            // loads DOMPurify), turning a security control into a bypass.
+            if (!window.DOMPurify) { target.textContent = html; return; }
+            target.innerHTML = window.DOMPurify.sanitize(html);
         };
 
         if (secConfig.id === 'home') {
@@ -202,7 +205,15 @@ async function applyHomepageConfig() {
             // We can search for the p that contains map-marker
             const locP = Array.from(el.querySelectorAll('p')).find(p => p.innerHTML.includes('map-marker-alt'));
             if (locP && secConfig.content.location) {
-                locP.innerHTML = `<i class="fas fa-map-marker-alt" style="color: var(--accent);"></i> ${DOMPurify ? DOMPurify.sanitize(secConfig.content.location) : secConfig.content.location}`;
+                // Build the node instead of interpolating. The old line both
+                // injected unsanitized text when DOMPurify was absent and threw
+                // a ReferenceError on pages that never load it (tools.html).
+                locP.textContent = '';
+                const pin = document.createElement('i');
+                pin.className = 'fas fa-map-marker-alt';
+                pin.style.color = 'var(--accent)';
+                locP.appendChild(pin);
+                locP.appendChild(document.createTextNode(' ' + String(secConfig.content.location)));
             }
         } else if (secConfig.id === 'blog-preview') {
             setText('h2', secConfig.content.title);
